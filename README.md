@@ -4,6 +4,8 @@ Browse your Omarchy themes in collections, star your favorites, and switch betwe
 
 ![Extended Theme Picker in grid view, with Favorites above Omarchy defaults](preview.png)
 
+![Browsing collections as cards, starring a theme, switching to the grid and searching](preview.gif)
+
 Extended Theme Picker is a community replacement for the built-in `omarchy.image-picker` plugin. It keeps the usual theme shortcut and menu routes, and keeps a single-row picker for wallpapers and other image selection. Disable it to return to the native picker.
 
 ## Compatibility
@@ -80,7 +82,7 @@ Remove the plugin:
 omarchy plugin remove io.github.ejuro.extended-theme-picker
 ```
 
-Collections remain in `~/.config/omarchy/theme-collections.json`, with the previous saved version in `theme-collections.json.bak`. Saves are atomic and rapid edits are queued. No favorites or collections are bundled with the installation. Favorites are independent of the Theme Favorites usage-statistics plugin.
+Collections remain in `~/.config/omarchy/theme-collections.json`, with the previous saved version in `theme-collections.json.bak`. Saves are atomic and rapid edits are queued. If a hand edit leaves the file unreadable, the picker still shows your themes, says what is wrong and leaves the file alone until you fix it or remove it. No favorites or collections are bundled with the installation. Favorites are independent of the Theme Favorites usage-statistics plugin.
 
 ## License and attribution
 
