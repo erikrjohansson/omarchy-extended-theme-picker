@@ -30,6 +30,10 @@ Item {
   property string doneFile: ""
   property string filterText: ""
   property var doneFilesToRelease: []
+  // Omarchy 4.5+ summons the picker with only a source ("themes" or
+  // "backgrounds"): it reads the rows and applies the choice itself.
+  property string source: ""
+  property string pendingSource: ""
   property int rowLoadCount: 0
   property double openStartedAt: 0
   // The stock theme switcher supplies preview-cache paths. Other image
@@ -41,7 +45,8 @@ Item {
   // it intentionally tracks the foundational background, not a surface role.
   property color dimColor: Color.background
   property color foreground: Color.imagePicker.text
-  property color scrim: Color.imagePicker.scrim
+  // Omarchy 4.5 dropped the scrim role: its picker sits right on the desktop.
+  property color scrim: Color.imagePicker.scrim || "transparent"
   property color selectedBorder: Color.imagePicker.selectedBorder
   property color unselectedBorder: Color.imagePicker.unselectedBorder
   property int expandedWidth: 768
@@ -174,6 +179,13 @@ Item {
 
   function applySelected() {
     var path = currentPath()
+    if (source) {
+      var command = source === "themes" ? ["omarchy-theme-set", nameForPath(path)] : ["omarchy-theme-bg-set", path]
+      cancel()
+      if (path) Quickshell.execDetached(command)
+      return
+    }
+
     if (!path || !selectionFile) {
       cancel()
       return
@@ -191,6 +203,8 @@ Item {
   }
 
   function cancel() {
+    source = ""
+    pendingSource = ""
     if (requestActive)
       finishDoneFile(doneFile)
 
@@ -202,6 +216,8 @@ Item {
 
   function closeSelector(nextDoneFile) {
     requestSerial += 1
+    source = ""
+    pendingSource = ""
 
     if (requestActive)
       finishDoneFile(doneFile)
@@ -237,6 +253,8 @@ Item {
       finishDoneFile(doneFile)
 
     requestSerial += 1
+    source = ""
+    pendingSource = ""
 
     imageDirs = nextImageDirs
     imageRows = nextImageRows
@@ -325,6 +343,55 @@ Item {
     }
   }
 
+  function openSource(name) {
+    closeSelector("")
+    pendingSource = name
+    if (!sourceProc.running) startSource()
+  }
+
+  function startSource() {
+    sourceProc.activeSource = pendingSource
+    // Line 1: the current wallpaper or theme; then the rows.
+    sourceProc.command = pendingSource === "themes"
+      ? ["bash", "-c", 'cat "$1/omarchy/current/theme.name" 2>/dev/null || echo; exec "$2/bin/omarchy-theme-switcher" --print-rows', "bash", stateHome, omarchyPath]
+      : ["bash", "-c", 'readlink -f "$1/omarchy/current/background" || echo; exec "$2/bin/omarchy-theme-bg-switcher" --print-rows', "bash", stateHome, omarchyPath]
+    sourceProc.running = true
+  }
+
+  function openSourceRows(name, text) {
+    var split = text.indexOf("\n")
+    var current = text.slice(0, split).trim()
+    var rows = text.slice(split + 1).trim()
+    if (!rows) {
+      pendingSource = ""
+      if (name === "backgrounds")
+        Quickshell.execDetached(["bash", "-c", 'omarchy-notification-send "$(omarchy-i18n theme.noBackground)" -t 2000'])
+      return
+    }
+    if (name === "themes") {
+      var images = ImagePickerModel.loadRows(rows)
+      var match = images.find(function(image) { return nameForPath(image.filePath) === current })
+      current = match ? match.filePath : ""
+    }
+    var themes = name === "themes"
+    openSelector("", rows, current, "", "", themes, themes)
+    source = name
+  }
+
+  Process {
+    id: sourceProc
+    property string activeSource: ""
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        if (root.pendingSource && root.pendingSource === sourceProc.activeSource)
+          root.openSourceRows(sourceProc.activeSource, String(text || ""))
+      }
+    }
+    // Asked for the other list meanwhile.
+    onExited: if (root.pendingSource && root.pendingSource !== activeSource) root.startSource()
+  }
+
   // Lifecycle hooks invoked by omarchy-shell summon/hide. shell.summon(id,
   // payloadJson) hands the JSON to open() here; shell.hide(id) calls close().
   // The shell host owns the stable `image-selector` IPC target and forwards
@@ -333,6 +400,10 @@ Item {
     var args = {}
     if (payload) {
       try { args = JSON.parse(payload) || {} } catch (e) { args = {} }
+    }
+    if (args.source === "themes" || args.source === "backgrounds") {
+      openSource(args.source)
+      return
     }
     var dirs = String(args.imageDirs || imageDirs)
     var rows = String(args.imageRows || "")

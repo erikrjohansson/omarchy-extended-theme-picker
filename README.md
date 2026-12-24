@@ -2,13 +2,13 @@
 
 Browse your Omarchy themes in collections, star your favorites, and switch between a card carousel and a grouped grid.
 
-![Extended Theme Picker showing Favorites, Omarchy defaults, and Custom collections](preview.png)
+![Extended Theme Picker in grid view, with Favorites above Omarchy defaults](preview.png)
 
 Extended Theme Picker is a community replacement for the built-in `omarchy.image-picker` plugin. It keeps the usual theme shortcut and menu routes, and preserves the native single-row picker for wallpapers and other image selection. Disable it to return to the native picker.
 
 ## Compatibility
 
-Tested on Omarchy **4.0.4-1** with its Quickshell shell and plugin manager. Requires the built-in `omarchy.image-picker`, its theme preview cache, the `qs.Commons` QML components, and Python 3. These come from the tested Omarchy installation. Older installations without `omarchy plugin add` are not supported. Compatibility with other releases has not been established.
+Tested on Omarchy **4.6.2** with its Quickshell shell and plugin manager (versions up to 1.0.3 were tested on 4.0.4-1, and do not work with the theme and wallpaper menus of 4.5 and later). Requires the built-in `omarchy.image-picker`, its theme preview cache, the `qs.Commons` QML components, and Python 3. These come with Omarchy. Older installations without `omarchy plugin add` are not supported. Compatibility with other releases has not been established.
 
 This plugin contains a modified copy of the built-in picker. Upstream picker changes need to be incorporated into this repository; they do not automatically update the copied code.
 
