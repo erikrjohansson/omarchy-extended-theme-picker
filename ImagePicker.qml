@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
 import qs.Commons
+import qs.Commons as Commons
 import "ImagePickerModel.js" as ImagePickerModel
 
 Item {
@@ -43,12 +44,12 @@ Item {
   // Bound to the central [image-picker] section in shell.toml via Color.qml.
   // `dimColor` tints unselected slices and text outlines on top of the scrim;
   // it intentionally tracks the foundational background, not a surface role.
-  property color dimColor: Color.background
-  property color foreground: Color.imagePicker.text
+  property color dimColor: Commons.Color.background
+  property color foreground: Commons.Color.imagePicker.text
   // Omarchy 4.5 dropped the scrim role: its picker sits right on the desktop.
-  property color scrim: Color.imagePicker.scrim || "transparent"
-  property color selectedBorder: Color.imagePicker.selectedBorder
-  property color unselectedBorder: Color.imagePicker.unselectedBorder
+  property color scrim: Commons.Color.imagePicker.scrim || "transparent"
+  property color selectedBorder: Commons.Color.imagePicker.selectedBorder
+  property color unselectedBorder: Commons.Color.imagePicker.unselectedBorder
   property int expandedWidth: 768
   property int expandedHeight: 475
   property int sliceWidth: 108
@@ -72,11 +73,31 @@ Item {
 
   function revealWhenSettled(serial) {
     Qt.callLater(function() {
-      if (serial === root.requestSerial && root.opened && root.imagesLoaded && root.imageArray.length > 0) {
-        root.layoutSettled = true
-        root.focusPicker()
-      }
+      if (serial === root.requestSerial) root.maybeReveal()
     })
+  }
+
+  // The images decode off the main thread; the picker appears once those in
+  // view are ready, so they don't pop in one by one. A slow one is not waited
+  // for longer than revealLimit.
+  function maybeReveal(anyway) {
+    if (!opened || !imagesLoaded || layoutSettled || imageArray.length === 0) return
+    if (!themeCollections && !anyway) {
+      if (imageCards.count === 0) return
+      for (var i = 0; i < imageCards.count; i++) {
+        var item = imageCards.itemAt(i)
+        if (!item || !item.settled) return
+      }
+    }
+    layoutSettled = true
+    focusPicker()
+  }
+
+  Timer {
+    id: revealLimit
+    interval: 1000
+    running: root.opened && root.imagesLoaded && !root.layoutSettled && root.imageArray.length > 0
+    onTriggered: root.maybeReveal(true)
   }
 
   function currentPath() {
@@ -469,7 +490,7 @@ Item {
     Rectangle {
       anchors.fill: parent
       visible: root.opened && root.imagesLoaded
-      color: root.themeCollections ? Util.alpha(Color.background, 0.84) : root.scrim
+      color: root.themeCollections ? Util.alpha(Commons.Color.background, 0.84) : root.scrim
     }
 
     MouseArea {
@@ -531,6 +552,7 @@ Item {
           Component.onCompleted: forceActiveFocus()
 
           Repeater {
+            id: imageCards
             // The collection picker replaces this carousel entirely. Hidden
             // delegates still instantiate effects and synchronously load images.
             model: root.themeCollections ? 0 : root.imageArray.length
@@ -550,6 +572,8 @@ Item {
               readonly property bool nearby: matched && Math.abs(relativeIndex) <= 16
               property bool sourceActivated: nearby
               onNearbyChanged: if (nearby) sourceActivated = true
+              readonly property bool settled: !nearby || !thumbnailPath || image.status === Image.Ready || image.status === Image.Error
+              onSettledChanged: if (settled) root.revealWhenSettled(root.requestSerial)
 
               visible: nearby
               x: selected ? carousel.previewX : (relativeIndex < 0 ? carousel.previewX + relativeIndex * carousel.itemStep : carousel.previewX + root.expandedWidth + root.sliceSpacing + (relativeIndex - 1) * carousel.itemStep)
@@ -602,11 +626,16 @@ Item {
                   anchors.fill: parent
                   // Load only the initial/visited nearby images, but keep the
                   // source once activated so Qt does not tear textures down as
-                  // selection moves through the carousel.
-                  source: item.sourceActivated && item.thumbnailPath ? Util.fileUrl(item.thumbnailPath) : ""
+                  // selection moves through the carousel. Closing the picker
+                  // lets go of them all. Decoded at the size of the big card,
+                  // off the main thread: a wallpaper without a thumbnail yet
+                  // is the original file.
+                  source: root.opened && item.sourceActivated && item.thumbnailPath ? Util.fileUrl(item.thumbnailPath) : ""
+                  sourceSize.width: Math.ceil(root.expandedWidth * Screen.devicePixelRatio)
+                  sourceSize.height: Math.ceil(root.expandedHeight * Screen.devicePixelRatio)
                   fillMode: Image.PreserveAspectCrop
-                  asynchronous: false
-                  cache: true
+                  asynchronous: true
+                  cache: false
                   smooth: true
                 }
 

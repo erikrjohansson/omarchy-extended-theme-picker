@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import "CollectionsModel.js" as Model
 
 FocusScope {
@@ -21,6 +22,9 @@ FocusScope {
     readonly property bool gridMode: collectionData.layout === 'grid'
     onGridModeChanged: if (presented && !dialog) Qt.callLater(focusPicker)
     property string errorText: ""
+    // Why the saved file cannot be used; the themes show without collections and
+    // nothing is saved over it.
+    property string unreadable: ""
     property string query: ""
     onQueryChanged: if (presented && !initialSelection) openingRefreshPending = false
     property string collectionId: "favorites"
@@ -145,7 +149,7 @@ FocusScope {
         preferenceSave.restart()
     }
     function persistPreferredCollection() {
-        if (!preferredCollection || preferredCollection === collectionData.lastCollection) return
+        if (unreadable || !preferredCollection || preferredCollection === collectionData.lastCollection) return
         if (busy || !ready) { preferenceSave.restart(); return }
         var next = copyData()
         next.lastCollection = preferredCollection
@@ -155,6 +159,7 @@ FocusScope {
 
     function save(next) {
         if (busy) return false
+        if (unreadable) { errorText = unreadable; return false }
         errorText = ""
         openingRefreshPending = false
         editRevision++
@@ -412,6 +417,8 @@ FocusScope {
                     if (response.error) root.storageFailed(response.error)
                     else {
                         root.savedData = response.data
+                        root.unreadable = response.unreadable || ''
+                        if (root.unreadable) root.errorText = root.unreadable
                         // A completed write must not overwrite newer edits in the UI.
                         if (storage.revision === root.editRevision) root.acceptData(response.data)
                     }
@@ -499,7 +506,7 @@ FocusScope {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 2
             text: root.query ? 'Search: ' + root.query + '  ·  Ctrl+Backspace clear' : ''
-            color: Color.foreground
+            color: Commons.Color.foreground
             font.family: Style.fontFamily
             font.pixelSize: 15
         }
@@ -539,7 +546,7 @@ FocusScope {
                     elide: Text.ElideRight
                     y: 0
                     text: row.modelData.name + '  ' + row.modelData.images.length
-                    color: row.focused ? Color.accent : Color.foreground
+                    color: row.focused ? Commons.Color.accent : Commons.Color.foreground
                     font.family: Style.fontFamily
                     font.pixelSize: row.focused ? 17 : 14
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.focusCollection(row.modelData.id) }
@@ -576,8 +583,8 @@ FocusScope {
                     height: row.previewHeight
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 30
-                    color: Util.alpha(Color.background, 0.3)
-                    border.color: Color.imagePicker.unselectedBorder
+                    color: Util.alpha(Commons.Color.background, 0.3)
+                    border.color: Commons.Color.imagePicker.unselectedBorder
                     Text {
                         anchors.centerIn: parent
                         width: parent.width - 32
@@ -586,7 +593,7 @@ FocusScope {
                         text: root.query ? 'No matching themes' : row.modelData.id === 'favorites'
                             ? 'Star a theme with Ctrl+F\nto keep it here.' : row.modelData.id === 'defaults' || row.modelData.id === 'custom'
                             ? 'No themes in this collection' : 'Choose a theme, then Ctrl+M\nto add it to this collection.'
-                        color: Color.muted
+                        color: Commons.Color.muted
                         font.family: Style.fontFamily
                         font.pixelSize: 13
                     }
@@ -603,7 +610,7 @@ FocusScope {
                     elide: Text.ElideRight
                     text: row.selectedImage ? Model.label(row.selectedImage)
                         + (root.collectionData.favorites.indexOf(Model.slug(row.selectedImage)) >= 0 ? '  ★' : '') : ''
-                    color: row.focused ? Color.accent : Color.foreground
+                    color: row.focused ? Commons.Color.accent : Commons.Color.foreground
                     font.family: Style.fontFamily
                     font.pixelSize: row.focused ? 15 : 13
                 }
@@ -638,7 +645,7 @@ FocusScope {
         y: gridView.y - 36
         visible: root.gridMode && !!root.query
         text: 'Search: ' + root.query + '  ·  Ctrl+Backspace clear'
-        color: Color.foreground
+        color: Commons.Color.foreground
         font.family: Style.fontFamily
         font.pixelSize: 15
     }
@@ -647,7 +654,7 @@ FocusScope {
         anchors.centerIn: parent
         visible: root.ready && root.query.trim().length > 0 && root.groups.length === 0
         text: 'No matching themes or collections'
-        color: Color.foreground
+        color: Commons.Color.foreground
         font.family: Style.fontFamily
         font.pixelSize: 16
     }
@@ -662,7 +669,7 @@ FocusScope {
         text: root.errorText || (!root.ready ? 'Loading collections…'
             : (root.gridMode ? 'Arrows navigate    Tab collection    Ctrl+G cards' : '↑↓ collection    ←→ theme    Ctrl+G grid')
             + '    Enter apply    Ctrl+F favorite    Ctrl+M organize    Del remove    Type to search    Esc close')
-        color: root.errorText ? Color.urgent : Color.foreground
+        color: root.errorText ? Commons.Color.urgent : Commons.Color.foreground
         opacity: root.errorText ? 1 : 0.7
         font.family: Style.fontFamily
         font.pixelSize: 12
@@ -676,8 +683,8 @@ FocusScope {
         width: Math.min(480, root.width - 40)
         height: root.dialog === 'members' ? Math.min(480, root.height - 80)
             : root.dialog === 'remove' ? removalList.y + removalList.height + 72 : dialogBody.y + dialogBody.height + 72
-        color: Color.background
-        border.color: Color.accent
+        color: Commons.Color.background
+        border.color: Commons.Color.accent
         radius: Style.cornerRadius
         MouseArea { anchors.fill: parent }
 
@@ -692,7 +699,7 @@ FocusScope {
                 : root.dialog === 'delete-member' ? 'Remove “' + root.removalName + '” from “' + root.removalGroupName + '”?'
                 : root.dialog === 'delete-theme' ? 'Uninstall “' + root.removalName + '”?'
                 : 'Add “' + root.memberName + '” to…'
-            color: Color.foreground
+            color: Commons.Color.foreground
             font.family: Style.fontFamily
             font.pixelSize: 17
         }
@@ -701,20 +708,20 @@ FocusScope {
             id: nameField
             x: 24; y: dialogTitle.y + dialogTitle.height + 20; width: parent.width - 48; height: 44
             visible: root.dialog === 'new' || root.dialog === 'rename'
-            color: Util.alpha(Color.foreground, 0.05)
-            border.color: Color.accent
+            color: Util.alpha(Commons.Color.foreground, 0.05)
+            border.color: Commons.Color.accent
             TextInput {
                 id: nameInput
                 anchors.fill: parent
                 anchors.margins: 10
-                color: Color.foreground
+                color: Commons.Color.foreground
                 font.family: Style.fontFamily
                 font.pixelSize: 15
                 maximumLength: 40
                 clip: true
                 selectByMouse: true
-                selectionColor: Color.accent
-                selectedTextColor: Color.background
+                selectionColor: Commons.Color.accent
+                selectedTextColor: Commons.Color.background
                 Keys.onPressed: function(event) {
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                         // Consume Enter before closing the dialog moves focus to the picker.
@@ -740,7 +747,7 @@ FocusScope {
                 : root.dialog === 'delete-member' ? 'The theme stays installed and available in other collections.'
                 : root.dialog === 'delete-theme' ? 'This removes the installed theme files, including any edits inside its folder, and removes it from Favorites and all collections.'
                 : root.creatingForMember ? '“' + root.memberName + '” will be added to this collection.' : 'Give it a name, like Evening or Light themes.')
-            color: root.dialogError ? Color.urgent : Color.muted
+            color: root.dialogError ? Commons.Color.urgent : Commons.Color.muted
             font.family: Style.fontFamily
             font.pixelSize: 12
         }
@@ -759,14 +766,14 @@ FocusScope {
                 required property int index
                 width: memberList.width
                 height: 40
-                color: index === root.memberIndex ? Util.alpha(Color.accent, 0.18) : 'transparent'
+                color: index === root.memberIndex ? Util.alpha(Commons.Color.accent, 0.18) : 'transparent'
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     x: 12
                     width: parent.width - 24
                     elide: Text.ElideRight
                     text: (modelData.id === '__new' ? '+  ' : modelData.themes.indexOf(root.memberSlug) >= 0 ? '☑  ' : '☐  ') + modelData.name
-                    color: Color.foreground
+                    color: Commons.Color.foreground
                     font.family: Style.fontFamily
                     font.pixelSize: 14
                 }
@@ -787,14 +794,14 @@ FocusScope {
                     required property int index
                     width: removalList.width
                     height: removalLabel.height + removalDetail.height + 24
-                    color: index === root.removalIndex ? Util.alpha(Color.accent, 0.18) : 'transparent'
+                    color: index === root.removalIndex ? Util.alpha(Commons.Color.accent, 0.18) : 'transparent'
                     opacity: modelData.enabled ? 1 : 0.5
                     Text {
                         id: removalLabel
                         x: 12; y: 10; width: parent.width - 24
                         text: modelData.name
                         wrapMode: Text.WordWrap
-                        color: Color.foreground
+                        color: Commons.Color.foreground
                         font.family: Style.fontFamily
                         font.pixelSize: 14
                     }
@@ -803,7 +810,7 @@ FocusScope {
                         x: 12; y: removalLabel.y + removalLabel.height + 4; width: parent.width - 24
                         text: modelData.detail
                         wrapMode: Text.WordWrap
-                        color: Color.muted
+                        color: Commons.Color.muted
                         font.family: Style.fontFamily
                         font.pixelSize: 12
                     }
@@ -839,7 +846,7 @@ FocusScope {
 
     component Action: Text {
         signal triggered()
-        color: Color.accent
+        color: Commons.Color.accent
         opacity: !enabled || root.busy ? 0.4 : actionMouse.containsMouse ? 1 : 0.8
         font.family: Style.fontFamily
         font.pixelSize: 13

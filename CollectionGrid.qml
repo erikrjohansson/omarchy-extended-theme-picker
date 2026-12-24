@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import "CollectionsModel.js" as Model
 
 Item {
@@ -93,7 +94,7 @@ Item {
                     height: 24
                     horizontalAlignment: Text.AlignHCenter
                     text: section.modelData.name + '  ' + section.modelData.images.length
-                    color: section.modelData.id === grid.collectionId ? Color.accent : Color.foreground
+                    color: section.modelData.id === grid.collectionId ? Commons.Color.accent : Commons.Color.foreground
                     font.family: Style.fontFamily
                     font.pixelSize: 16
                     elide: Text.ElideRight
@@ -103,7 +104,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 64
                     text: section.modelData.id === 'favorites' ? 'Star a theme with Ctrl+F to keep it here.' : 'No themes in this collection'
-                    color: Color.muted
+                    color: Commons.Color.muted
                     font.family: Style.fontFamily
                     font.pixelSize: 13
                 }
@@ -153,7 +154,7 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                             text: Model.label(tile.modelData) + (grid.favorites.indexOf(Model.slug(tile.modelData)) >= 0 ? '  ★' : '')
-                            color: tile.selected ? Color.accent : Color.foreground
+                            color: tile.selected ? Commons.Color.accent : Commons.Color.foreground
                             font.family: Style.fontFamily
                             font.pixelSize: 13
                             elide: Text.ElideRight
@@ -171,7 +172,7 @@ Item {
         height: Math.max(30, viewport.height * Math.min(1, viewport.height / Math.max(1, viewport.contentHeight)))
         y: viewport.visibleArea.yPosition * viewport.height
         visible: viewport.contentHeight > viewport.height
-        color: Color.accent
+        color: Commons.Color.accent
         opacity: 0.4
     }
 }

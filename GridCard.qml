@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // Grid previews have no image masks, shape geometry or offscreen effect layers.
 Item {
@@ -10,7 +11,7 @@ Item {
     property int previewWidth: 480
     signal clicked()
 
-    Rectangle { anchors.fill: parent; color: Color.background }
+    Rectangle { anchors.fill: parent; color: Commons.Color.background }
     Image {
         anchors.fill: parent
         source: card.source ? Util.fileUrl(card.source) : ''
@@ -22,8 +23,8 @@ Item {
     }
     Rectangle {
         anchors.fill: parent
-        color: Util.alpha(Color.background, card.rowFocused ? 0 : 0.18)
-        border.color: card.rowFocused ? Color.imagePicker.selectedBorder : Color.imagePicker.unselectedBorder
+        color: Util.alpha(Commons.Color.background, card.rowFocused ? 0 : 0.18)
+        border.color: card.rowFocused ? Commons.Color.imagePicker.selectedBorder : Commons.Color.imagePicker.unselectedBorder
         border.width: card.rowFocused ? 2 : 1
     }
     Rectangle {
@@ -34,13 +35,13 @@ Item {
         height: activeLabel.implicitHeight + 8
         radius: 4
         visible: card.activeTheme
-        color: Color.background
-        border.color: Color.accent
+        color: Commons.Color.background
+        border.color: Commons.Color.accent
         Text {
             id: activeLabel
             anchors.centerIn: parent
             text: 'Active'
-            color: Color.foreground
+            color: Commons.Color.foreground
             font.family: Style.fontFamily
             font.pixelSize: 12
         }

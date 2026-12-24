@@ -4,7 +4,7 @@ Browse your Omarchy themes in collections, star your favorites, and switch betwe
 
 ![Extended Theme Picker in grid view, with Favorites above Omarchy defaults](preview.png)
 
-Extended Theme Picker is a community replacement for the built-in `omarchy.image-picker` plugin. It keeps the usual theme shortcut and menu routes, and preserves the native single-row picker for wallpapers and other image selection. Disable it to return to the native picker.
+Extended Theme Picker is a community replacement for the built-in `omarchy.image-picker` plugin. It keeps the usual theme shortcut and menu routes, and keeps a single-row picker for wallpapers and other image selection. Disable it to return to the native picker.
 
 ## Compatibility
 

@@ -12,11 +12,17 @@ import sys
 import tempfile
 
 
+def valid_slug(value):
+    """A theme folder name by Omarchy's own rule: not hidden, not a path."""
+    return (isinstance(value, str) and 0 < len(value) <= 255 and value[0] != '.' and '/' not in value
+            and not any(ord(c) < 32 or ord(c) == 127 for c in value))
+
+
 def validate(data):
     if not isinstance(data, dict) or data.get('version') != 1:
         raise ValueError('Unsupported collections file version')
     def slugs(values):
-        if not isinstance(values, list) or any(not isinstance(v, str) or not re.fullmatch(r'[\w-][\w.-]*', v) for v in values):
+        if not isinstance(values, list) or not all(valid_slug(v) for v in values):
             raise ValueError('Invalid theme list')
         return list(dict.fromkeys(values))
     groups = data.get('collections', [])
@@ -52,26 +58,37 @@ def validate(data):
 def read(path):
     if not path.exists():
         return {'version': 1, 'favorites': [], 'collections': []}
-    return validate(json.loads(path.read_text()))
+    try:
+        return validate(json.loads(path.read_text()))
+    except (OSError, ValueError, TypeError) as error:
+        backup = path.with_suffix('.json.bak')
+        hint = f' or replace it with {backup.name}' if backup.exists() else ''
+        shown = str(path).replace(str(Path.home()) + '/', '~/', 1)
+        raise ValueError(f'Collections are off: {shown} could not be read ({error}). Fix it{hint}, or remove it to start over.') from error
 
 
 def save(path, data):
     data = validate(data)
+    # The file may be a link into a dotfiles folder: write there, keep the link.
+    target = path.resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
+    target.parent.mkdir(parents=True, exist_ok=True)
     with path.with_suffix('.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         # Do not silently overwrite a file we cannot understand.
         read(path)
         if path.exists():
             shutil.copy2(path, path.with_suffix('.json.bak'))
-        fd, temporary = tempfile.mkstemp(prefix='.theme-collections-', dir=path.parent)
+        fd, temporary = tempfile.mkstemp(prefix='.theme-collections-', dir=target.parent)
         try:
             with os.fdopen(fd, 'w') as stream:
                 json.dump(data, stream, ensure_ascii=False, indent=2)
                 stream.write('\n')
                 stream.flush()
                 os.fsync(stream.fileno())
-            os.replace(temporary, path)
+            if target.exists():
+                shutil.copymode(target, temporary)
+            os.replace(temporary, target)
         finally:
             if os.path.exists(temporary):
                 os.unlink(temporary)
@@ -79,7 +96,7 @@ def save(path, data):
 
 
 def uninstall(slug, config, stock, home):
-    if not isinstance(slug, str) or not re.fullmatch(r'[\w-][\w.-]*', slug):
+    if not valid_slug(slug):
         raise ValueError('Invalid theme name')
     if (stock / slug).exists():
         raise ValueError('Omarchy defaults cannot be uninstalled here.')
@@ -117,7 +134,14 @@ def main():
         if args.action == 'uninstall':
             response = uninstall(args.payload, args.config, args.stock, Path.home())
         else:
-            response = {'data': save(args.config, json.loads(sys.stdin.readline() if args.payload == '-' else args.payload)) if args.action == 'save' else read(args.config)}
+            if args.action == 'save':
+                response = {'data': save(args.config, json.loads(sys.stdin.readline() if args.payload == '-' else args.payload))}
+            else:
+                try:
+                    response = {'data': read(args.config)}
+                except ValueError as error:
+                    # The themes themselves are fine: show them without collections.
+                    response = {'data': {'version': 1, 'favorites': [], 'collections': []}, 'unreadable': str(error)}
         if 'data' in response:
             data = response['data']
             data['stock'] = sorted(p.name for p in args.stock.iterdir() if p.is_dir())
